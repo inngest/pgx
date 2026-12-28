@@ -128,7 +128,7 @@ type OptionOpenDB func(*connector)
 type ShouldPingParams struct {
 	// Conn is the underlying pgx connection.
 	Conn *pgx.Conn
-	// IdleDuration is how long it has been since ResetSession last ran.
+	// IdleDuration is how long it has been since the connection was created or ResetSession last ran.
 	IdleDuration time.Duration
 }
 
@@ -294,13 +294,14 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	}
 
 	return &Conn{
-		conn:             conn,
-		close:            close,
-		driver:           c.driver,
-		connConfig:       connConfig,
-		resetSessionFunc: c.ResetSession,
-		shouldPing:       c.ShouldPing,
-		psRefCounts:      make(map[*pgconn.StatementDescription]int),
+		conn:                 conn,
+		close:                close,
+		driver:               c.driver,
+		connConfig:           connConfig,
+		resetSessionFunc:     c.ResetSession,
+		shouldPing:           c.ShouldPing,
+		psRefCounts:          make(map[*pgconn.StatementDescription]int),
+		lastResetSessionTime: time.Now(),
 	}, nil
 }
 
@@ -377,12 +378,13 @@ func (dc *driverConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	}
 
 	c := &Conn{
-		conn:             conn,
-		close:            conn.Close,
-		driver:           dc.driver,
-		connConfig:       *connConfig,
-		resetSessionFunc: func(context.Context, *pgx.Conn) error { return nil },
-		psRefCounts:      make(map[*pgconn.StatementDescription]int),
+		conn:                 conn,
+		close:                conn.Close,
+		driver:               dc.driver,
+		connConfig:           *connConfig,
+		resetSessionFunc:     func(context.Context, *pgx.Conn) error { return nil },
+		psRefCounts:          make(map[*pgconn.StatementDescription]int),
+		lastResetSessionTime: time.Now(),
 	}
 
 	return c, nil
